@@ -341,8 +341,13 @@ want `POST`.
 ### Email
 
 `smtps://` opens TLS immediately, usually on port 465. `smtp://` connects in
-the clear and upgrades with STARTTLS when the server offers it, usually on 587.
+the clear and upgrades with STARTTLS before anything else, usually on 587.
 Credentials go in the URL, percent-encoded — `@` in a username becomes `%40`.
+
+Mail is never sent unencrypted. A server reached with `smtp://` that does not
+offer STARTTLS gets neither the login nor the message: the send fails, and the
+run's log says why. Otherwise anyone on the network path could strip the offer
+from the server's reply and read the password.
 
 | Option | Default | Description |
 | --- | --- | --- |
