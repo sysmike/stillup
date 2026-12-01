@@ -54,12 +54,10 @@ const link = (href, text) => {
   return node;
 };
 
-// Gives an element its monitor's colour, and the dot that shows it. A monitor
-// that has never been checked gets a hollow one.
-function colour(node, monitor) {
-  node.style.setProperty('--status', `var(--${monitor.status})`);
-  return el('span', monitor.status === 'none' ? 'dot is-idle' : 'dot');
-}
+// What a monitor's state is drawn in, set where the element and everything in
+// it can pick it up. A monitor that has never been checked gets a hollow dot.
+const tint = (node, monitor) => node.style.setProperty('--status', `var(--${monitor.status})`);
+const dot = (monitor) => el('span', monitor.status === 'none' ? 'dot is-idle' : 'dot');
 
 // Planned work keeps its own look whether or not it is over; an outage is open
 // or resolved.
@@ -517,7 +515,7 @@ function openIncident(number) {
     for (const monitor of affected) {
       const chip = el('button', 'chip', monitor.name);
       chip.type = 'button';
-      colour(chip, monitor);
+      tint(chip, monitor);
       chip.addEventListener('click', () => {
         location.hash = `#/${monitor.slug}`;
       });
@@ -553,7 +551,8 @@ async function openDetail(slug) {
   // The dialog is named by this heading, so it announces what opened.
   const head = el('h2', 'detail-head');
   head.id = 'detail-title';
-  head.append(colour(head, monitor), el('span', null, monitor.name));
+  tint(head, monitor);
+  head.append(dot(monitor), el('span', null, monitor.name));
   detailBody.append(head);
 
   const meta = el('p', 'detail-meta');
@@ -752,7 +751,8 @@ function fillPendingStrips() {
 
 function renderRow(monitor) {
   const row = el('div', 'row');
-  row.append(colour(row, monitor), el('span', 'row-name', monitor.name));
+  tint(row, monitor);
+  row.append(dot(monitor), el('span', 'row-name', monitor.name));
 
   // How much room the strip gets depends on the name, status and figure beside
   // it, which is only known once the row is laid out. It is filled afterwards
