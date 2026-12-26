@@ -22,8 +22,9 @@ status page is published with GitHub Pages.
 5. **Settings → Actions → General → Workflow permissions**: select *Read and
    write permissions*.
 6. Add one repository variable per monitor under **Settings → Secrets and
-   variables → Actions → Variables** (see below), or a secret in the same place
-   for a monitor whose URL should stay private.
+   variables → Actions → Variables** (see below). Monitors whose URL should
+   stay private go into one secret instead, see
+   [Private monitors](#private-monitors).
 7. Run the **Uptime** workflow once from the Actions tab.
 
 ### Staying up to date
@@ -140,19 +141,44 @@ works for you, anything else means it does not.
 | `group` | none | Groups monitors under a heading |
 | `description` | none | Shown in the monitor's details |
 | `link` | `url` | Address linked in the monitor's details |
-| `private` | `false`, `true` for secrets | Keeps the URL out of the published site and out of incident issues |
+| `private` | `false`, `true` in `STILLUP_SECRETS` | Keeps the URL out of the published site and out of incident issues |
 | `order` | `100` | Sort order within a group |
 | `slug` | derived from the variable name | Overrides the slug used for history files and the monitor's address |
 
 ### Private monitors
 
-A monitor can be defined as a repository **secret** instead of a variable, with
-the same name and the same value format. Secrets are masked in workflow logs,
-and a monitor defined that way is private: its URL is left out of
-`api/summary.json`, left out of the incident issue, and stripped from error
-messages such as `getaddrinfo ENOTFOUND …`.
+Monitors that should stay private go into one repository **secret** named
+`STILLUP_SECRETS`, a JSON object with the same names and values the variables
+would have. A value is a URL or an object:
 
-What is still published for a private monitor: the slug derived from the secret
+```json
+{
+  "MONITOR_INTRANET": "https://intranet.example.com",
+  "MONITOR_IMAP": { "name": "IMAP", "url": "tcp://mail.example.com:993", "cert": true },
+  "NOTIFY_OPS": { "url": "https://hooks.slack.com/services/T000/B000/xxxx", "type": "slack" }
+}
+```
+
+Only `MONITOR_*`, `NOTIFY_*` and `GROUP_*` belong in it. `SYNC_TOKEN` stays a
+secret of its own, and a `MONITOR_*` or `NOTIFY_*` secret outside
+`STILLUP_SECRETS` is not read.
+
+GitHub never shows a secret again, and changing one monitor means setting the
+whole object, so keep the original somewhere safe such as a password manager.
+Set it on one line, which `jq` also checks for mistakes:
+
+```bash
+jq -c . stillup-secrets.json | gh secret set STILLUP_SECRETS -R <owner>/<repository>
+```
+
+On several lines, GitHub masks each line by itself, and a line that is only a
+bracket then hides every such bracket in the logs.
+
+A monitor defined that way is private: its URL is masked in workflow logs, left
+out of `api/summary.json`, left out of the incident issue, and stripped from
+error messages such as `getaddrinfo ENOTFOUND …`.
+
+What is still published for a private monitor: the slug derived from its
 name, the display name, the group and description, and the status, uptime and
 response times. Set `link` if the monitor should point somewhere anyway. Adding
 `"private": true` to a monitor defined as a variable has the same effect.
@@ -274,9 +300,9 @@ you call those two fields is what the variables have to say — see
 
 ## Notifications
 
-One variable per destination, named `NOTIFY_<NAME>`. Use a **secret** rather
-than a variable: a webhook URL is a credential, and an SMTP URL carries a
-password. The value is the URL, or JSON when more is needed.
+One entry per destination, named `NOTIFY_<NAME>`. Put it in the
+[`STILLUP_SECRETS`](#private-monitors) secret rather than a variable: a webhook
+URL is a credential, and an SMTP URL carries a password. The value is the URL, or JSON when more is needed.
 
 ```
 NOTIFY_OPS      {"url":"https://hooks.slack.com/services/T000/B000/xxxx","type":"slack"}
@@ -478,8 +504,8 @@ node scripts/build.mjs
 npx serve _site
 ```
 
-`CONFIG_VARS` and the optional `CONFIG_SECRETS` are the JSON objects that the
-workflows pass in from the Actions `vars` and `secrets` contexts.
+`CONFIG_VARS` is the JSON object that the workflows pass in from the Actions
+`vars` context, and the optional `STILLUP_SECRETS` is the value of the secret.
 `scripts/incidents.mjs` additionally needs `GITHUB_TOKEN` and
 `GITHUB_REPOSITORY`.
 
